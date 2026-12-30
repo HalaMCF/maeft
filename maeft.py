@@ -282,18 +282,19 @@ class k_cluster:
         mean = []
         covariance = []
         dis_x = []
-        dis_kmeans = []
         for i in range(len(X)):
             temp = X[i].tolist()
             if is_discriminate(self.model, temp, self.protected_params, self.low_bound, self.high_bound, self.k, self.n_c, self.device, task_type):
                 dis_x.append(i)
-                temp_removed = [val for idx, val in enumerate(temp) if idx not in self.protected_params]
-                dis_kmeans.append(temp_removed)
-        if len(dis_kmeans) <= 10:
+        if not dis_x:
+            dis_x = list(range(len(X)))
+        dis_kmeans = np.delete(X[dis_x], self.protected_params, axis=1)
+        to_split = 3
+        if len(dis_kmeans) <= to_split:
             seed = dis_x
         else:
-            max_clusters = 10
-            best_num_clusters = 0
+            max_clusters = min(10, len(dis_kmeans) - 1, len(np.unique(dis_kmeans, axis=0)))
+            best_num_clusters = 1
             best_silhouette = -1
             for i in range(2, max_clusters+1):
                 kmeans = KMeans(n_clusters=i, init = "k-means++", n_init='auto', random_state=2024).fit(dis_kmeans)
@@ -302,7 +303,6 @@ class k_cluster:
                 if silhouette > best_silhouette:
                     best_silhouette = silhouette
                     best_num_clusters = i
-            to_split = math.ceil(12 / best_num_clusters)
             kmeans = KMeans(n_clusters=best_num_clusters, init = "k-means++", n_init='auto', random_state=2024)
             kmeans.fit_predict(dis_kmeans)
             for i in range(best_num_clusters):
